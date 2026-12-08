@@ -145,7 +145,7 @@ const ZennChat = ({ open, onClose }) => {
       >
         <header className="zenn__header">
           <span className="zenn__avatar" aria-hidden>
-            <i className="fa-solid fa-robot"></i>
+            <img src="/images/zenn.png" alt="" className="zenn-face" />
             <span className="zenn__avatar-status"></span>
           </span>
           <div className="zenn__heading">
@@ -182,7 +182,7 @@ const ZennChat = ({ open, onClose }) => {
             return (
               <div key={message.id} className={`zenn__row zenn__row--${message.from}`}>
                 <span className={`zenn__avatar-sm zenn__avatar-sm--${message.from}`} aria-hidden>
-                  <i className={`fa-solid ${isUser ? "fa-user" : "fa-robot"}`}></i>
+                  {isUser ? <i className="fa-solid fa-user"></i> : <img src="/images/zenn.png" alt="" className="zenn-face" />}
                 </span>
                 <div className="zenn__bubble">
                   <div className={`zenn__msg zenn__msg--${message.from}`}>
@@ -230,7 +230,7 @@ const ZennChat = ({ open, onClose }) => {
           {typing && (
             <div className="zenn__row zenn__row--zenn">
               <span className="zenn__avatar-sm zenn__avatar-sm--zenn" aria-hidden>
-                <i className="fa-solid fa-robot"></i>
+                <img src="/images/zenn.png" alt="" className="zenn-face" />
               </span>
               <div className="zenn__msg zenn__msg--zenn zenn__typing" aria-label="Zenn is typing">
                 <span></span>

@@ -172,7 +172,7 @@ const Footer = () => {
               aria-expanded={zennOpen}
               title="Ask Zenn"
             >
-              <i className="fa-solid fa-robot" aria-hidden></i>
+              <img src="/images/zenn.png" alt="" className="app-footer__chatbot-face" />
               <span className="app-footer__chatbot-label">Zenn</span>
             </button>
           </div>
