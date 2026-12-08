@@ -5,6 +5,14 @@ const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "S
 const pad = (n) => String(n).padStart(2, "0");
 const amountOf = (item) => Number(item?.amount) || 0;
 
+/** "June 2026", or "June 2026 – May 2027" for several months. */
+export const describeRange = (keys) =>
+  keys.length === 0
+    ? "No records yet"
+    : keys.length === 1
+      ? formatMonthKey(keys[0])
+      : `${formatMonthKey(keys[0])} – ${formatMonthKey(keys[keys.length - 1])}`;
+
 export const shortMonthLabel = (monthKey) => {
   const [year, month] = monthKey.split("-").map(Number);
   return `${SHORT_MONTHS[month - 1]} '${String(year).slice(2)}`;
