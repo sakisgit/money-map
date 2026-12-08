@@ -63,6 +63,13 @@ describe("checkShift", () => {
       expect(error.text).toContain("08:00 to 12:00");
     });
 
+    it("names the day of a night shift that runs into this one", () => {
+      const night = [{ id: 9, dateKey: "2026-12-04", startTime: "22:00", endTime: "06:00", hours: 8 }];
+      const { error } = checkShift({ ...base, hoursList: night, startTime: "05:00", endTime: "09:00" });
+      expect(error.title).toBe("Shifts overlap");
+      expect(error.text).toContain("Friday, 04/12/2026 from 22:00 to 06:00");
+    });
+
     it("asks about a split shift", () => {
       expect(checkShift({ ...base, hoursList, startTime: "17:00", endTime: "21:00" }).splitShift).toBe(true);
     });

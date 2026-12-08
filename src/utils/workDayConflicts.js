@@ -1,3 +1,4 @@
+import { dateKeyToDate, toLocalDateKey } from "./dateKey";
 import { parseTimeToMinutes } from "./workHours";
 
 /** A calendar day can only be work hours, day off, or vacation — never combined. */
@@ -52,7 +53,20 @@ const shiftRange = (startTime, endTime) => {
   return [start, end <= start ? end + 24 * 60 : end];
 };
 
-/** The first shift on this date whose times overlap the given ones, or null. */
+const DAY_MINUTES = 24 * 60;
+
+/** The date `days` away from dateKey ("YYYY-MM-DD"), or null. */
+const shiftDateKey = (dateKey, days) => {
+  const date = dateKeyToDate(dateKey);
+  if (!date) return null;
+  return toLocalDateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days));
+};
+
+/**
+ * The first logged shift whose times overlap the given ones, or null.
+ * Shifts on the day before and after count too: a 22:00–06:00 night shift
+ * runs into the next morning, so both days are laid on one timeline.
+ */
 export const findOverlappingShift = (
   hoursList,
   dateKey,
@@ -62,13 +76,21 @@ export const findOverlappingShift = (
   const range = shiftRange(startTime, endTime);
   if (!range) return null;
   const [start, end] = range;
-  return (
-    getWorkShiftsForDate(hoursList, dateKey, excludeEntryId).find((entry) => {
+
+  for (const offset of [0, -1, 1]) {
+    const otherDate = offset === 0 ? dateKey : shiftDateKey(dateKey, offset);
+    if (!otherDate) continue;
+    const match = getWorkShiftsForDate(hoursList, otherDate, excludeEntryId).find((entry) => {
       const other = shiftRange(entry.startTime, entry.endTime);
-      // Back-to-back shifts (12:00 end, 12:00 start) do not overlap.
-      return other !== null && start < other[1] && other[0] < end;
-    }) ?? null
-  );
+      if (!other) return false;
+      const otherStart = other[0] + offset * DAY_MINUTES;
+      const otherEnd = other[1] + offset * DAY_MINUTES;
+      // Back-to-back shifts (one ends at 06:00, the next starts at 06:00) do not overlap.
+      return start < otherEnd && otherStart < end;
+    });
+    if (match) return match;
+  }
+  return null;
 };
 
 /** duplicate | overlap | split-shift | null */
@@ -79,7 +101,6 @@ export const getShiftConflictType = (
   excludeEntryId = null
 ) => {
   const existing = getWorkShiftsForDate(hoursList, dateKey, excludeEntryId);
-  if (existing.length === 0) return null;
 
   const isDuplicate = existing.some((entry) => {
     // With times on both sides, only the same start and end is a duplicate:
@@ -95,7 +116,7 @@ export const getShiftConflictType = (
   if (findOverlappingShift(hoursList, dateKey, { startTime, endTime }, excludeEntryId)) {
     return "overlap";
   }
-  return "split-shift";
+  return existing.length > 0 ? "split-shift" : null;
 };
 
 export const getRestDayBlockReason = (

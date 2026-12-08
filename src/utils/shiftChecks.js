@@ -2,7 +2,7 @@
  * Every check a shift goes through before it is saved, in one place, for the
  * Work shift form, the Edit shift dialog and the calendar's hours dialog.
  */
-import { isFirstDayOfMonth, isWorkDateAllowed } from "./dateKey";
+import { formatDateKeyDisplay, isFirstDayOfMonth, isWorkDateAllowed } from "./dateKey";
 import { calculateHoursFromTimeRange, isCompleteTime24 } from "./workHours";
 import {
   findOverlappingShift,
@@ -75,7 +75,9 @@ export const checkShift = ({
     const other = findOverlappingShift(hoursList, dateKey, times, excludeId);
     return fail(
       "Shifts overlap",
-      `This date already has a shift from ${other?.startTime} to ${other?.endTime}. Shifts on the same day can't overlap.`
+      other?.dateKey && other.dateKey !== dateKey
+        ? `Your shift on ${formatDateKeyDisplay(other.dateKey)} from ${other.startTime} to ${other.endTime} runs into this time. Shifts can't overlap.`
+        : `This date already has a shift from ${other?.startTime} to ${other?.endTime}. Shifts on the same day can't overlap.`
     );
   }
 

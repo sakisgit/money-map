@@ -93,6 +93,41 @@ describe("overlapping shifts", () => {
   });
 });
 
+describe("overlaps across midnight", () => {
+  const MON = "2026-12-07";
+  const TUE = "2026-12-08";
+  const night = [{ id: 1, dateKey: MON, startTime: "22:00", endTime: "06:00", hours: 8 }];
+  const times = (startTime, endTime) => ({ startTime, endTime, hours: 1 });
+
+  it("catches a next-morning shift inside last night's shift", () => {
+    expect(getShiftConflictType(night, TUE, times("05:00", "09:00"))).toBe("overlap");
+    expect(getShiftConflictType(night, TUE, times("00:00", "04:00"))).toBe("overlap");
+    expect(findOverlappingShift(night, TUE, times("05:00", "09:00"))?.id).toBe(1);
+  });
+
+  it("catches a night shift that runs into the next day's shift", () => {
+    const morning = [{ id: 2, dateKey: TUE, startTime: "03:00", endTime: "07:00", hours: 4 }];
+    expect(getShiftConflictType(morning, MON, times("23:00", "05:00"))).toBe("overlap");
+  });
+
+  it("allows a shift that starts when the night shift ends", () => {
+    expect(getShiftConflictType(night, TUE, times("06:00", "14:00"))).toBeNull();
+  });
+
+  it("allows a night shift the next evening", () => {
+    expect(getShiftConflictType(night, TUE, times("22:00", "06:00"))).toBeNull();
+  });
+
+  it("works across the end of a month", () => {
+    const lastNight = [{ id: 3, dateKey: "2026-11-30", startTime: "23:00", endTime: "07:00", hours: 8 }];
+    expect(getShiftConflictType(lastNight, "2026-12-01", times("06:00", "10:00"))).toBe("overlap");
+  });
+
+  it("doesn't compare an edited night shift with itself", () => {
+    expect(getShiftConflictType(night, MON, times("21:00", "05:00"), 1)).toBeNull();
+  });
+});
+
 describe("rest day rules", () => {
   it("blocks a rest day on a day with work hours", () => {
     const list = [shift(1, "09:00", "17:00", 8)];
