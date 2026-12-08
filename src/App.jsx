@@ -1,19 +1,21 @@
-import { useContext } from "react";
+import { Suspense, lazy, useContext } from "react";
 import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { AppProvider } from "./context/AppProvider";
 import { AuthProvider } from "./context/AuthProvider";
 import { AuthContext } from "./context/AuthContext";
 import PageLayout from "./components/PageLayout";
 import HomePage from "./pages/HomePage";
-import WorkHoursPage from "./pages/WorkHoursPage";
-import StatsPage from "./pages/StatsPage";
-import HelpPage from "./pages/HelpPage";
-import ContactPage from "./pages/ContactPage";
-import ProfilePage from "./pages/ProfilePage";
-import AuthPage from "./pages/AuthPage";
 import MonthlyEarningsPrompt from "./components/MonthlyEarningsPrompt";
 import BackupReminder from "./components/BackupReminder";
 import { ThemeProvider } from "./context/ThemeProvider";
+
+// Home loads right away; every other page the first time it is opened.
+const WorkHoursPage = lazy(() => import("./pages/WorkHoursPage"));
+const StatsPage = lazy(() => import("./pages/StatsPage"));
+const HelpPage = lazy(() => import("./pages/HelpPage"));
+const ContactPage = lazy(() => import("./pages/ContactPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const AuthPage = lazy(() => import("./pages/AuthPage"));
 
 /** Only same-site paths, so ?next= can't send anyone elsewhere. */
 const safeNext = (value) =>
@@ -37,18 +39,20 @@ const AppRoutes = () => {
     <AppProvider key={account?.id ?? "guest"}>
       <MonthlyEarningsPrompt />
       <BackupReminder />
-      <Routes>
-        <Route path="/login" element={account ? <AfterSignIn /> : <AuthPage mode="login" />} />
-        <Route path="/signup" element={account ? <AfterSignIn /> : <AuthPage mode="signup" />} />
-        <Route element={<PageLayout />}>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/stats" element={<StatsPage />} />
-          <Route path="/work-hours" element={<WorkHoursPage />} />
-          <Route path="/help" element={<HelpPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-        </Route>
-      </Routes>
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/login" element={account ? <AfterSignIn /> : <AuthPage mode="login" />} />
+          <Route path="/signup" element={account ? <AfterSignIn /> : <AuthPage mode="signup" />} />
+          <Route element={<PageLayout />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/stats" element={<StatsPage />} />
+            <Route path="/work-hours" element={<WorkHoursPage />} />
+            <Route path="/help" element={<HelpPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+          </Route>
+        </Routes>
+      </Suspense>
     </AppProvider>
   );
 };

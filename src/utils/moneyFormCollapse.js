@@ -1,4 +1,4 @@
-import { Collapse } from "bootstrap";
+import Collapse from "bootstrap/js/dist/collapse.js";
 
 export const isMoneyFormCollapseOpen = (collapseId) =>
   document.getElementById(collapseId)?.classList.contains("show") ?? false;

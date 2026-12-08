@@ -403,6 +403,37 @@ header h1 {
     box-shadow 0.2s ease;
 }
 
+.app-footer__share-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-right: 0.2rem;
+}
+
+.app-footer--dark .app-footer__share-label {
+  color: #94a3b8;
+}
+
+/* Round like the share links next to it (buttons are rounded squares app-wide). */
+button.app-footer__social-link {
+  padding: 0;
+  cursor: pointer;
+  border-radius: 999px !important;
+  font-weight: inherit !important;
+}
+
+button.app-footer__social-link:hover,
+button.app-footer__social-link:active {
+  transform: none;
+}
+
+.app-footer__social-icon {
+  width: auto;
+  height: 1em;
+}
+
 .app-footer--dark .app-footer__social-link {
   background: rgba(15, 23, 42, 0.55);
   border-color: rgba(148, 163, 184, 0.25);
