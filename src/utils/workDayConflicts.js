@@ -50,14 +50,12 @@ export const getShiftConflictType = (
   if (existing.length === 0) return null;
 
   const isDuplicate = existing.some((entry) => {
-    if (
-      startTime &&
-      endTime &&
-      entry.startTime === startTime &&
-      entry.endTime === endTime
-    ) {
-      return true;
+    // With times on both sides, only the same start and end is a duplicate:
+    // 08–12 and 17–21 are the same length but a split shift.
+    if (startTime && endTime && entry.startTime && entry.endTime) {
+      return entry.startTime === startTime && entry.endTime === endTime;
     }
+    // Older entries saved without times can only be compared by length.
     return hoursValuesMatch(entry.hours, hours);
   });
 
