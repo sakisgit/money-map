@@ -15,7 +15,7 @@ import {
 } from "../utils/workHours";
 import { getShiftConflictType } from "../utils/workDayConflicts";
 
-const CalendarQuickShiftModal = ({ dateKey, entry, onCancel, onClose, onSave, onDelete }) => {
+const CalendarQuickShiftModal = ({ dateKey, entry, onClose, onRest, onSave, onDelete }) => {
   const { hoursList, rateInput, formatMoney } = useContext(AppContext);
   const isEdit = Boolean(entry);
 
@@ -180,7 +180,6 @@ const CalendarQuickShiftModal = ({ dateKey, entry, onCancel, onClose, onSave, on
     });
   };
 
-  const handleDismiss = isEdit ? onClose : onCancel;
 
   return createPortal(
     <div
@@ -188,7 +187,7 @@ const CalendarQuickShiftModal = ({ dateKey, entry, onCancel, onClose, onSave, on
       role="dialog"
       aria-modal="true"
       aria-labelledby={`${idPrefix}-title`}
-      onClick={handleDismiss}
+      onClick={onClose}
     >
       <div className="hours-edit-modal" onClick={(e) => e.stopPropagation()}>
         <div className="hours-edit-modal__header">
@@ -205,7 +204,7 @@ const CalendarQuickShiftModal = ({ dateKey, entry, onCancel, onClose, onSave, on
           <button
             type="button"
             className="hours-edit-modal__close"
-            onClick={handleDismiss}
+            onClick={onClose}
             aria-label={isEdit ? "Close editor" : "Close"}
           >
             <i className="fa-solid fa-xmark" aria-hidden></i>
@@ -278,9 +277,9 @@ const CalendarQuickShiftModal = ({ dateKey, entry, onCancel, onClose, onSave, on
               <button
                 type="button"
                 className="btn btn-outline-secondary"
-                onClick={onCancel}
+                onClick={onRest}
               >
-                Cancel
+                Rest
               </button>
             )}
             {isEdit && (

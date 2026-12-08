@@ -14,6 +14,7 @@ import {
   downloadBackup,
   getFirstName,
   readBackupFile,
+  readLastBackup,
   resizePhoto,
   restoreBackup,
 } from "../utils/profile";
@@ -106,6 +107,11 @@ const ProfilePage = () => {
 
   // --- Your data ---
   const restoreInput = useRef(null);
+  const [lastBackup, setLastBackup] = useState(readLastBackup);
+  const handleDownloadBackup = () => {
+    downloadBackup();
+    setLastBackup(readLastBackup());
+  };
   const summary = useMemo(() => {
     let bytes = 0;
     for (const key of DATA_KEYS) bytes += (localStorage.getItem(key) || "").length * 2;
@@ -505,8 +511,15 @@ const ProfilePage = () => {
                 <li><b>{summary.size}</b> stored</li>
               </ul>
 
+              <p className="profile-hint mb-3">
+                {lastBackup
+                  ? `Last backup: ${lastBackup.toLocaleDateString("en-GB")}`
+                  : "No backup downloaded on this device yet."}{" "}
+                You'll get a reminder in the last days of each month.
+              </p>
+
               <div className="profile-actions">
-                <button type="button" className="btn btn-primary fw-bold" onClick={downloadBackup}>
+                <button type="button" className="btn btn-primary fw-bold" onClick={handleDownloadBackup}>
                   <i className="fa-solid fa-download me-2" aria-hidden></i>
                   Download backup
                 </button>

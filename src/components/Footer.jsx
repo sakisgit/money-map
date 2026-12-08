@@ -24,11 +24,6 @@ const SOCIAL_LINKS = [
     href: "https://linkedin.com/",
     icon: "fa-brands fa-linkedin-in",
   },
-  {
-    label: "YouTube",
-    href: "https://youtube.com/",
-    icon: "fa-brands fa-youtube",
-  },
 ];
 
 const Footer = () => {

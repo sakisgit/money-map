@@ -62,7 +62,7 @@ const FEATURES = [
   {
     title: "Your data stays yours",
     icon: "fa-lock",
-    body: "Everything is saved in your own browser and nothing is uploaded anywhere. Download a backup from your profile to keep a copy.",
+    body: "Everything is saved in your own browser and nothing is uploaded anywhere. Download a backup from your profile to keep a copy. In the last days of each month, Money Map reminds you if you haven't made one that month.",
   },
   {
     title: "Optional account",

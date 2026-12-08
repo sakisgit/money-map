@@ -87,6 +87,8 @@ export const DATA_KEYS = [
   "workDayStatus",
   "workArchive",
   "lastEarningsPromptMonth",
+  "lastBackupAt",
+  "backupReminderDay",
   "theme",
   PROFILE_KEY,
 ];
@@ -112,6 +114,20 @@ export const downloadBackup = () => {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+  } catch {
+    // Storage full or blocked: the file was still downloaded.
+  }
+};
+
+const LAST_BACKUP_KEY = "lastBackupAt";
+
+/** When the last backup was downloaded on this device (Date), or null. */
+export const readLastBackup = () => {
+  const value = localStorage.getItem(LAST_BACKUP_KEY);
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
 };
 
 /** Reads a backup file and checks it is really a Money Map backup. */

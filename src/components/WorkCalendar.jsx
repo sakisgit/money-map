@@ -363,7 +363,7 @@ const WorkCalendar = () => {
     setQuickShift(null);
   };
 
-  const handleQuickShiftCancel = (dateKey) => {
+  const handleQuickShiftRest = (dateKey) => {
     closeQuickShift();
     if (!workedDays.has(dateKey)) {
       setWorkDayStatus((prev) => ({ ...prev, [dateKey]: "off" }));
@@ -693,8 +693,8 @@ const WorkCalendar = () => {
         <CalendarQuickShiftModal
           dateKey={quickShift.dateKey}
           entry={quickShift.entry}
-          onCancel={() => handleQuickShiftCancel(quickShift.dateKey)}
           onClose={closeQuickShift}
+          onRest={() => handleQuickShiftRest(quickShift.dateKey)}
           onSave={handleQuickShiftSave}
           onDelete={handleQuickShiftDelete}
         />

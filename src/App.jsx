@@ -12,6 +12,7 @@ import ContactPage from "./pages/ContactPage";
 import ProfilePage from "./pages/ProfilePage";
 import AuthPage from "./pages/AuthPage";
 import MonthlyEarningsPrompt from "./components/MonthlyEarningsPrompt";
+import BackupReminder from "./components/BackupReminder";
 import { ThemeProvider } from "./context/ThemeProvider";
 
 /** Only same-site paths, so ?next= can't send anyone elsewhere. */
@@ -35,6 +36,7 @@ const AppRoutes = () => {
     // A fresh provider per account (or the guest), so it reads the right data.
     <AppProvider key={account?.id ?? "guest"}>
       <MonthlyEarningsPrompt />
+      <BackupReminder />
       <Routes>
         <Route path="/login" element={account ? <AfterSignIn /> : <AuthPage mode="login" />} />
         <Route path="/signup" element={account ? <AfterSignIn /> : <AuthPage mode="signup" />} />
