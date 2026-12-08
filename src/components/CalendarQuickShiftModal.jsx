@@ -1,61 +1,29 @@
-import { useCallback, useContext, useMemo, useState } from "react";
+import { useContext } from "react";
 import { createPortal } from "react-dom";
 import Swal from "sweetalert2";
 import { AppContext } from "../context/AppContext";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
-import Time24Input from "./Time24Input";
+import { useShiftTimes } from "../hooks/useShiftTimes";
 import { formatDateKeyDisplay } from "../utils/dateKey";
-import {
-  buildTime24Draft,
-  calculateHoursFromTimeRange,
-  finalizeTime24,
-  formatWorkDateLabel,
-  isCompleteTime24,
-  parseTimeToMinutes,
-} from "../utils/workHours";
-import { findOverlappingShift, getShiftConflictType } from "../utils/workDayConflicts";
+import { formatWorkDateLabel } from "../utils/workHours";
+import ShiftTimeFields from "./shift/ShiftTimeFields";
+import ShiftPreview from "./shift/ShiftPreview";
+import { confirmShift } from "./shift/confirmShift";
 
 const CalendarQuickShiftModal = ({ dateKey, entry, onClose, onRest, onSave, onDelete }) => {
-  const { hoursList, rateInput, formatMoney } = useContext(AppContext);
+  const { hoursList, rateInput } = useContext(AppContext);
   const isEdit = Boolean(entry);
 
   const idPrefix = `calendar-shift-${dateKey}`;
-  const [startTime, setStartTime] = useState(entry?.startTime || "");
-  const [endTime, setEndTime] = useState(entry?.endTime || "");
-  const [startDraft, setStartDraft] = useState({ hour: "", minute: "" });
-  const [endDraft, setEndDraft] = useState({ hour: "", minute: "" });
+  const { calculatedHours, isOvernight, getFinalTimes, fieldProps } = useShiftTimes(
+    entry?.startTime || "",
+    entry?.endTime || ""
+  );
 
   useBodyScrollLock(true);
 
-  const handleStartDraft = useCallback((hour, minute) => {
-    setStartDraft({ hour, minute });
-  }, []);
-
-  const handleEndDraft = useCallback((hour, minute) => {
-    setEndDraft({ hour, minute });
-  }, []);
-
-  const resolveTime = (committed, draft) =>
-    buildTime24Draft(draft.hour, draft.minute) || committed || "";
-
-  const startResolved = resolveTime(startTime, startDraft);
-  const endResolved = resolveTime(endTime, endDraft);
-
-  const calculatedHours = useMemo(() => {
-    if (!startResolved || !endResolved) return null;
-    return calculateHoursFromTimeRange(startResolved, endResolved);
-  }, [startResolved, endResolved]);
-
-  const isOvernight = useMemo(() => {
-    const startMin = parseTimeToMinutes(startResolved);
-    const endMin = parseTimeToMinutes(endResolved);
-    return startMin !== null && endMin !== null && endMin <= startMin;
-  }, [startResolved, endResolved]);
-
   const rateValue = Number(isEdit ? entry?.rate : rateInput);
   const hasValidRate = Number.isFinite(rateValue) && rateValue > 0;
-  const estimatedPay =
-    calculatedHours && hasValidRate ? calculatedHours * rateValue : null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -70,98 +38,20 @@ const CalendarQuickShiftModal = ({ dateKey, entry, onClose, onRest, onSave, onDe
       return;
     }
 
-    const finalStart = finalizeTime24(startTime, startDraft.hour, startDraft.minute);
-    const finalEnd = finalizeTime24(endTime, endDraft.hour, endDraft.minute);
-
-    if (!isCompleteTime24(finalStart) || !isCompleteTime24(finalEnd)) {
-      Swal.fire({
-        icon: "warning",
-        title: "Missing times",
-        text: "Enter start and end in 24-hour format.",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    const hoursValue = calculateHoursFromTimeRange(finalStart, finalEnd);
-
-    if (hoursValue === null || hoursValue <= 0) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid time range",
-        text: "Check your start and end times.",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    if (hoursValue > 24) {
-      Swal.fire({
-        icon: "warning",
-        title: "Shift too long",
-        text: "A single entry cannot exceed 24 hours.",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    const shiftConflict = getShiftConflictType(
-      hoursList,
+    // The date is the day that was tapped, so only the times are checked.
+    const shift = await confirmShift({
+      ...getFinalTimes(),
       dateKey,
-      {
-        hours: hoursValue,
-        startTime: finalStart,
-        endTime: finalEnd,
-      },
-      isEdit ? entry?.id : null
-    );
-
-    if (shiftConflict === "duplicate") {
-      Swal.fire({
-        icon: "warning",
-        title: "Duplicate shift",
-        text: "A shift with the same hours already exists on this date.",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    if (shiftConflict === "overlap") {
-      const other = findOverlappingShift(
-        hoursList,
-        dateKey,
-        { startTime: finalStart, endTime: finalEnd },
-        isEdit ? entry?.id : null
-      );
-      Swal.fire({
-        icon: "warning",
-        title: "Shifts overlap",
-        text: `This date already has a shift from ${other?.startTime} to ${other?.endTime}. Shifts on the same day can't overlap.`,
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    if (shiftConflict === "split-shift") {
-      const { isConfirmed } = await Swal.fire({
-        title: "Split shift?",
-        text: "This date already has a work shift with different hours. Was this a split shift?",
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonText: "Yes, split shift",
-        cancelButtonText: "No, cancel",
-      });
-
-      if (!isConfirmed) return;
-    }
+      hoursList,
+      excludeId: isEdit ? entry?.id : null,
+    });
+    if (!shift) return;
 
     onSave({
       id: entry?.id ?? Date.now(),
       fullDate: formatWorkDateLabel(dateKey),
       dateKey,
-      startTime: finalStart,
-      endTime: finalEnd,
-      hours: hoursValue,
+      ...shift,
       rate: rateValue,
     });
   };
@@ -195,7 +85,6 @@ const CalendarQuickShiftModal = ({ dateKey, entry, onClose, onRest, onSave, onDe
       showConfirmButton: false,
     });
   };
-
 
   return createPortal(
     <div
@@ -232,57 +121,13 @@ const CalendarQuickShiftModal = ({ dateKey, entry, onClose, onRest, onSave, onDe
         </p>
 
         <form className="work-shift-form" onSubmit={handleSubmit}>
-          <div className="shift-time-row">
-            <Time24Input
-              idPrefix={`${idPrefix}-start`}
-              label="Start"
-              value={startTime}
-              onChange={setStartTime}
-              onDraftChange={handleStartDraft}
-              nextFieldId={`${idPrefix}-end-hour`}
-            />
+          <ShiftTimeFields idPrefix={idPrefix} {...fieldProps} />
 
-            <div className="shift-time-arrow" aria-hidden>
-              <i className="fa-solid fa-arrow-right"></i>
-            </div>
-
-            <Time24Input
-              idPrefix={`${idPrefix}-end`}
-              label="End"
-              value={endTime}
-              onChange={setEndTime}
-              onDraftChange={handleEndDraft}
-            />
-          </div>
-
-          <div
-            className={`shift-preview ${
-              calculatedHours && calculatedHours > 0 ? "shift-preview--active" : ""
-            }`}
-          >
-            {calculatedHours && calculatedHours > 0 ? (
-              <>
-                <div className="shift-preview__hours">
-                  {calculatedHours.toFixed(2)}
-                  <span className="shift-preview__unit">h</span>
-                </div>
-                <div className="shift-preview__meta">
-                  {isOvernight && (
-                    <span className="shift-preview__badge">Overnight</span>
-                  )}
-                  {estimatedPay !== null && (
-                    <span className="shift-preview__pay">
-                      €{formatMoney(estimatedPay)}
-                    </span>
-                  )}
-                </div>
-              </>
-            ) : (
-              <span className="shift-preview__placeholder">
-                Enter times to preview hours & pay
-              </span>
-            )}
-          </div>
+          <ShiftPreview
+            hours={calculatedHours}
+            isOvernight={isOvernight}
+            pay={hasValidRate ? calculatedHours * rateValue : null}
+          />
 
           <div
             className={`hours-edit-modal__actions ${

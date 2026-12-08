@@ -1,37 +1,27 @@
-
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { AppContext } from "../context/AppContext";
 import Swal from "sweetalert2";
 import { useToday } from "../hooks/useToday";
+import { useShiftTimes } from "../hooks/useShiftTimes";
 import {
   getDefaultWorkDate,
   getWorkDateMax,
   getWorkDateMin,
-  isFirstDayOfMonth,
   isWorkDateAllowed,
 } from "../utils/dateKey";
-import {
-  buildTime24Draft,
-  calculateHoursFromTimeRange,
-  finalizeTime24,
-  formatWorkDateLabel,
-  isCompleteTime24,
-  parseTimeToMinutes,
-} from "../utils/workHours";
-import Time24Input from "./Time24Input";
-import { getWorkHoursBlockReason, findOverlappingShift, getShiftConflictType } from "../utils/workDayConflicts";
+import { formatWorkDateLabel } from "../utils/workHours";
 import CollapsibleWorkPanel from "./CollapsibleWorkPanel";
 import WorkDatePicker from "./WorkDatePicker";
+import ShiftTimeFields from "./shift/ShiftTimeFields";
+import ShiftPreview from "./shift/ShiftPreview";
+import { confirmShift } from "./shift/confirmShift";
 
 const WorkShiftPanel = () => {
   const { hoursList, setHoursList, rateInput, setRateInput, workDayStatus, formatMoney } =
     useContext(AppContext);
 
   const [rateConfirmed, setRateConfirmed] = useState(false);
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
-  const [startDraft, setStartDraft] = useState({ hour: "", minute: "" });
-  const [endDraft, setEndDraft] = useState({ hour: "", minute: "" });
+  const { calculatedHours, isOvernight, getFinalTimes, reset, fieldProps } = useShiftTimes();
   const [workDate, setWorkDate] = useState(() => getDefaultWorkDate() || "");
   const { today, todayKey } = useToday();
 
@@ -53,38 +43,8 @@ const WorkShiftPanel = () => {
     }
   }, [setRateInput]);
 
-  const handleStartDraft = useCallback((hour, minute) => {
-    setStartDraft({ hour, minute });
-  }, []);
-
-  const handleEndDraft = useCallback((hour, minute) => {
-    setEndDraft({ hour, minute });
-  }, []);
-
-  const resolveTime = (committed, draft) =>
-    buildTime24Draft(draft.hour, draft.minute) || committed || "";
-
-  const startResolved = resolveTime(startTime, startDraft);
-  const endResolved = resolveTime(endTime, endDraft);
-
-  const calculatedHours = useMemo(() => {
-    if (!startResolved || !endResolved) return null;
-    return calculateHoursFromTimeRange(startResolved, endResolved);
-  }, [startResolved, endResolved]);
-
-  const isOvernight = useMemo(() => {
-    const startMin = parseTimeToMinutes(startResolved);
-    const endMin = parseTimeToMinutes(endResolved);
-    return startMin !== null && endMin !== null && endMin <= startMin;
-  }, [startResolved, endResolved]);
-
   const rateValue = Number(rateInput);
   const hasValidRate = Number.isFinite(rateValue) && rateValue > 0;
-
-  const estimatedPay = useMemo(() => {
-    if (!calculatedHours || !hasValidRate) return null;
-    return calculatedHours * rateValue;
-  }, [calculatedHours, hasValidRate, rateValue]);
 
   const handleRateSave = async (e) => {
     e.preventDefault();
@@ -155,133 +115,30 @@ const WorkShiftPanel = () => {
       return;
     }
 
-    const finalStart = finalizeTime24(startTime, startDraft.hour, startDraft.minute);
-    const finalEnd = finalizeTime24(endTime, endDraft.hour, endDraft.minute);
-
-    if (!isCompleteTime24(finalStart) || !isCompleteTime24(finalEnd)) {
-      Swal.fire({
-        icon: "warning",
-        title: "Missing times",
-        text: "Enter start and end in 24-hour format (e.g. 18 : 30 and 02 : 30).",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    if (!workDate) {
-      Swal.fire({
-        icon: "warning",
-        title: "Missing date",
-        text: "Select the work date.",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    if (!isWorkDateAllowed(workDate, today)) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid date",
-        text: isFirstDayOfMonth(today)
-          ? "On the 1st you can pick any day this month, or yesterday for an overnight shift."
-          : "Pick any day in the current month.",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    const restBlock = getWorkHoursBlockReason(workDayStatus, workDate);
-    if (restBlock) {
-      Swal.fire({
-        icon: "warning",
-        title: restBlock.title,
-        text: restBlock.text,
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    const hoursValue = calculateHoursFromTimeRange(finalStart, finalEnd);
-
-    if (hoursValue === null || hoursValue <= 0) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid time range",
-        text: "Check your start and end times. Overnight shifts are supported.",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    if (hoursValue > 24) {
-      Swal.fire({
-        icon: "warning",
-        title: "Shift too long",
-        text: "A single entry cannot exceed 24 hours.",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    const shiftConflict = getShiftConflictType(hoursList, workDate, {
-      hours: hoursValue,
-      startTime: finalStart,
-      endTime: finalEnd,
+    const shift = await confirmShift({
+      ...getFinalTimes(),
+      dateKey: workDate,
+      hoursList,
+      workDayStatus,
+      today,
+      checkDate: true,
+      checkRestDay: true,
     });
-
-    if (shiftConflict === "duplicate") {
-      Swal.fire({
-        icon: "warning",
-        title: "Duplicate shift",
-        text: "A shift with the same hours already exists on this date.",
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    if (shiftConflict === "overlap") {
-      const other = findOverlappingShift(
-        hoursList,
-        workDate,
-        { startTime: finalStart, endTime: finalEnd }
-      );
-      Swal.fire({
-        icon: "warning",
-        title: "Shifts overlap",
-        text: `This date already has a shift from ${other?.startTime} to ${other?.endTime}. Shifts on the same day can't overlap.`,
-        confirmButtonText: "OK",
-      });
-      return;
-    }
-
-    if (shiftConflict === "split-shift") {
-      const { isConfirmed } = await Swal.fire({
-        title: "Split shift?",
-        text: "This date already has a work shift with different hours. Was this a split shift?",
-        icon: "question",
-        showCancelButton: true,
-        confirmButtonText: "Yes, split shift",
-        cancelButtonText: "No, cancel",
-      });
-
-      if (!isConfirmed) return;
-    }
+    if (!shift) return;
+    const hoursValue = shift.hours;
 
     const newEntry = {
       id: Date.now(),
       fullDate: formatWorkDateLabel(workDate),
       dateKey: workDate,
-      startTime: finalStart,
-      endTime: finalEnd,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
       hours: hoursValue,
       rate: rateValue,
     };
 
     setHoursList([newEntry, ...hoursList]);
-    setStartTime("");
-    setEndTime("");
-    setStartDraft({ hour: "", minute: "" });
-    setEndDraft({ hour: "", minute: "" });
+    reset();
     setWorkDate(getDefaultWorkDate(today) || "");
 
     Swal.fire({
@@ -348,29 +205,7 @@ const WorkShiftPanel = () => {
       <div className="work-shift-panel__divider" />
 
       <form className="work-shift-form" onSubmit={handleShiftSubmit}>
-        <div className="shift-time-row">
-          <Time24Input
-            idPrefix="shift-start"
-            label="Start"
-            value={startTime}
-            onChange={setStartTime}
-            onDraftChange={handleStartDraft}
-            nextFieldId="shift-end-hour"
-          />
-
-          <div className="shift-time-arrow" aria-hidden>
-            <i className="fa-solid fa-arrow-right"></i>
-          </div>
-
-          <Time24Input
-            idPrefix="shift-end"
-            label="End"
-            value={endTime}
-            onChange={setEndTime}
-            onDraftChange={handleEndDraft}
-            nextFieldId="work-date"
-          />
-        </div>
+        <ShiftTimeFields idPrefix="shift" endNextFieldId="work-date" {...fieldProps} />
 
         <WorkDatePicker
           label={
@@ -387,38 +222,17 @@ const WorkShiftPanel = () => {
           onChange={setWorkDate}
         />
 
-        <div
-          className={`shift-preview ${
-            calculatedHours && calculatedHours > 0 ? "shift-preview--active" : ""
-          }`}
-        >
-          {calculatedHours && calculatedHours > 0 ? (
-            <>
-              <div className="shift-preview__hours">
-                {calculatedHours.toFixed(2)}
-                <span className="shift-preview__unit">h</span>
-              </div>
-              <div className="shift-preview__meta">
-                {isOvernight && (
-                  <span className="shift-preview__badge">Overnight</span>
-                )}
-                {hasValidRate ? (
-                  <span className="shift-preview__pay">
-                    €{formatMoney(estimatedPay ?? 0)}
-                  </span>
-                ) : (
-                  <span className="shift-preview__hint">Confirm rate above</span>
-                )}
-              </div>
-            </>
-          ) : (
-            <span className="shift-preview__placeholder">
-              {hasValidRate
-                ? "Enter times to preview hours & pay"
-                : "Confirm hourly rate, then enter your shift"}
-            </span>
-          )}
-        </div>
+        <ShiftPreview
+          hours={calculatedHours}
+          isOvernight={isOvernight}
+          pay={hasValidRate ? (calculatedHours ?? 0) * rateValue : null}
+          missingPayHint="Confirm rate above"
+          placeholder={
+            hasValidRate
+              ? "Enter times to preview hours & pay"
+              : "Confirm hourly rate, then enter your shift"
+          }
+        />
 
         <button
           type="submit"
