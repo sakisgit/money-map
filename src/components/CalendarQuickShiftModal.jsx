@@ -13,7 +13,7 @@ import {
   isCompleteTime24,
   parseTimeToMinutes,
 } from "../utils/workHours";
-import { getShiftConflictType } from "../utils/workDayConflicts";
+import { findOverlappingShift, getShiftConflictType } from "../utils/workDayConflicts";
 
 const CalendarQuickShiftModal = ({ dateKey, entry, onClose, onRest, onSave, onDelete }) => {
   const { hoursList, rateInput, formatMoney } = useContext(AppContext);
@@ -121,6 +121,22 @@ const CalendarQuickShiftModal = ({ dateKey, entry, onClose, onRest, onSave, onDe
         icon: "warning",
         title: "Duplicate shift",
         text: "A shift with the same hours already exists on this date.",
+        confirmButtonText: "OK",
+      });
+      return;
+    }
+
+    if (shiftConflict === "overlap") {
+      const other = findOverlappingShift(
+        hoursList,
+        dateKey,
+        { startTime: finalStart, endTime: finalEnd },
+        isEdit ? entry?.id : null
+      );
+      Swal.fire({
+        icon: "warning",
+        title: "Shifts overlap",
+        text: `This date already has a shift from ${other?.startTime} to ${other?.endTime}. Shifts on the same day can't overlap.`,
         confirmButtonText: "OK",
       });
       return;

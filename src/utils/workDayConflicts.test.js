@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  findOverlappingShift,
   getRestDayBlockReason,
   getShiftConflictType,
   getWorkHoursBlockReason,
@@ -53,6 +54,42 @@ describe("getShiftConflictType", () => {
       shift(2, "", "", 8, { paidVacation: true }),
     ];
     expect(getWorkShiftsForDate(list, DAY)).toEqual([]);
+  });
+});
+
+describe("overlapping shifts", () => {
+  const morning = [shift(1, "08:00", "12:00", 4)];
+  const times = (startTime, endTime) => ({ startTime, endTime, hours: 1 });
+
+  it("blocks a shift that overlaps another on the same day", () => {
+    expect(getShiftConflictType(morning, DAY, times("10:00", "14:00"))).toBe("overlap");
+    expect(getShiftConflictType(morning, DAY, times("09:00", "10:00"))).toBe("overlap");
+    expect(getShiftConflictType(morning, DAY, times("06:00", "13:00"))).toBe("overlap");
+  });
+
+  it("allows back-to-back shifts", () => {
+    expect(getShiftConflictType(morning, DAY, times("12:00", "16:00"))).toBe("split-shift");
+    expect(getShiftConflictType(morning, DAY, times("06:00", "08:00"))).toBe("split-shift");
+  });
+
+  it("handles overnight shifts", () => {
+    const night = [shift(1, "22:00", "06:00", 8)];
+    expect(getShiftConflictType(night, DAY, times("23:00", "02:00"))).toBe("overlap");
+    // 05:00–08:00 is the morning of the same day, before the night shift starts.
+    expect(getShiftConflictType(night, DAY, times("05:00", "08:00"))).toBe("split-shift");
+  });
+
+  it("names the shift it overlaps", () => {
+    expect(findOverlappingShift(morning, DAY, times("11:00", "15:00"))?.id).toBe(1);
+  });
+
+  it("doesn't let an edited shift overlap itself", () => {
+    expect(getShiftConflictType(morning, DAY, times("09:00", "13:00"), 1)).toBeNull();
+  });
+
+  it("can't check old entries without times", () => {
+    const old = [shift(1, "", "", 4)];
+    expect(getShiftConflictType(old, DAY, { hours: 3, startTime: "09:00", endTime: "12:00" })).toBe("split-shift");
   });
 });
 

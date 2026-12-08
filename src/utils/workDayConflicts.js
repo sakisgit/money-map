@@ -1,3 +1,5 @@
+import { parseTimeToMinutes } from "./workHours";
+
 /** A calendar day can only be work hours, day off, or vacation — never combined. */
 
 export const isPaidVacationEntry = (entry) => Boolean(entry?.paidVacation);
@@ -39,7 +41,37 @@ export const getWorkShiftsForDate = (hoursList, dateKey, excludeEntryId = null) 
 const hoursValuesMatch = (a, b) =>
   Math.abs(Number(a) - Number(b)) < 0.01;
 
-/** duplicate | split-shift | null */
+/**
+ * A shift as minutes on its own day: [start, end). An end at or before the
+ * start runs past midnight, so it is pushed into the next day.
+ */
+const shiftRange = (startTime, endTime) => {
+  const start = parseTimeToMinutes(startTime);
+  const end = parseTimeToMinutes(endTime);
+  if (start === null || end === null) return null;
+  return [start, end <= start ? end + 24 * 60 : end];
+};
+
+/** The first shift on this date whose times overlap the given ones, or null. */
+export const findOverlappingShift = (
+  hoursList,
+  dateKey,
+  { startTime, endTime },
+  excludeEntryId = null
+) => {
+  const range = shiftRange(startTime, endTime);
+  if (!range) return null;
+  const [start, end] = range;
+  return (
+    getWorkShiftsForDate(hoursList, dateKey, excludeEntryId).find((entry) => {
+      const other = shiftRange(entry.startTime, entry.endTime);
+      // Back-to-back shifts (12:00 end, 12:00 start) do not overlap.
+      return other !== null && start < other[1] && other[0] < end;
+    }) ?? null
+  );
+};
+
+/** duplicate | overlap | split-shift | null */
 export const getShiftConflictType = (
   hoursList,
   dateKey,
@@ -60,6 +92,9 @@ export const getShiftConflictType = (
   });
 
   if (isDuplicate) return "duplicate";
+  if (findOverlappingShift(hoursList, dateKey, { startTime, endTime }, excludeEntryId)) {
+    return "overlap";
+  }
   return "split-shift";
 };
 

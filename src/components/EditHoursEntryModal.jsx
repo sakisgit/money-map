@@ -20,7 +20,7 @@ import {
   isCompleteTime24,
   parseTimeToMinutes,
 } from "../utils/workHours";
-import { getWorkHoursBlockReason, getShiftConflictType } from "../utils/workDayConflicts";
+import { getWorkHoursBlockReason, findOverlappingShift, getShiftConflictType } from "../utils/workDayConflicts";
 import WorkDatePicker from "./WorkDatePicker";
 
 const EditHoursEntryModal = ({ entry, onClose, onSave }) => {
@@ -165,6 +165,22 @@ const EditHoursEntryModal = ({ entry, onClose, onSave }) => {
         icon: "warning",
         title: "Duplicate shift",
         text: "A shift with the same hours already exists on this date.",
+        confirmButtonText: "OK",
+      });
+      return;
+    }
+
+    if (shiftConflict === "overlap") {
+      const other = findOverlappingShift(
+        hoursList,
+        workDate,
+        { startTime: finalStart, endTime: finalEnd },
+        entry.id
+      );
+      Swal.fire({
+        icon: "warning",
+        title: "Shifts overlap",
+        text: `This date already has a shift from ${other?.startTime} to ${other?.endTime}. Shifts on the same day can't overlap.`,
         confirmButtonText: "OK",
       });
       return;
